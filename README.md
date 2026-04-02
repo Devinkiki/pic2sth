@@ -13,9 +13,37 @@
 - 完全本地化运行，无需联网
 - 采用 Tesseract.js 轻量级 OCR 引擎
 - 支持中英文识别
+- 内置图像增强：自动检测模糊图片，通过降噪→锐化→对比度增强提升识别精度
 - 适配普通笔记本电脑运行
 
 ## 使用方法
+
+### 开发调试
+
+```bash
+# 1. 安装依赖（首次运行或 node_modules 被删后执行）
+npm install
+
+# 2. 启动应用（开发模式）
+npm start
+
+# 可选：打开 DevTools 调试
+npx electron . --dev
+```
+
+### 打包发布
+
+```bash
+# 打包成安装程序（NSIS .exe）
+npm run build
+
+# 打包成便携文件夹（无需安装，直接运行）
+npm run pack
+```
+
+打包产物输出到 `dist/` 目录：
+- `dist/Pic2Sth Setup.exe` — 安装程序
+- `dist/win-unpacked/Pic2Sth.exe` — 便携版，可复制到任意位置使用
 
 ### 运行应用
 
@@ -40,9 +68,11 @@ pic2sth/
 ├── src/
 │   ├── index.html        # 主页面
 │   ├── style.css         # 样式文件
-│   └── script.js         # 渲染进程逻辑
+│   ├── script.js         # 渲染进程逻辑
+│   └── image-enhance.js  # 图像增强模块（模糊检测+预处理）
 ├── dist/
-│   └── win-unpacked/     # 可运行的便携版本
+│   ├── Pic2Sth Setup.exe # 安装程序（npm run build）
+│   └── win-unpacked/     # 便携版本（npm run pack）
 │       └── Pic2Sth.exe   # 主程序
 └── export/               # 转换结果输出目录（自动创建）
 ```
@@ -58,3 +88,5 @@ pic2sth/
 2. 支持的图片格式: JPG, PNG, JPEG
 3. 图片大小限制: 10MB
 4. 转换后的文件保存在应用目录的 `export` 文件夹中
+5. 内置图像增强功能：自动检测模糊图片并进行降噪、锐化、对比度增强，提升识别精度
+6. 打包前需确保 `node_modules` 已安装，且 `build/icon.ico` 图标文件存在（如无图标可在 package.json 中注释 icon 配置）

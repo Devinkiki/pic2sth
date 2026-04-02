@@ -7,6 +7,7 @@
  * 2. 通过 Electron IPC 与主进程通信，实现文件选择和保存
  * 3. 使用 jsPDF 库生成 PDF 文件
  * 4. export 文件夹自动创建，文件保存采用时间戳命名避免冲突
+ * 5. 图像增强：对模糊图片自动预处理（降噪→锐化→对比度），提升 OCR 精度
  */
 
 // ============================================
@@ -17,7 +18,8 @@ const state = {
   currentFunction: 'text', // 当前选中的功能: text | table | pdf
   isProcessing: false,    // 是否正在处理
   worker: null,           // Tesseract.js worker 实例
-  languageDataLoaded: false // 语言包是否已加载
+  languageDataLoaded: false, // 语言包是否已加载
+  enhancedImageUrl: null  // 增强后的图片 URL（若无需增强则为 null）
 };
 
 // ============================================
@@ -277,6 +279,7 @@ function showPreview(dataUrl, filename) {
  */
 function clearSelectedFile() {
   state.selectedFile = null;
+  state.enhancedImageUrl = null;
   elements.fileInput.value = '';
   elements.previewSection.style.display = 'none';
   elements.convertSection.style.display = 'none';
@@ -303,6 +306,22 @@ async function startConversion() {
   elements.resultSection.style.display = 'none';
   
   try {
+    // 图像增强预处理
+    updateProgress(5, '检测图像质量...');
+    try {
+      state.enhancedImageUrl = await enhanceImage(state.selectedFile.dataUrl, {
+        enableBinarize: false // 默认不启用二值化，保留灰度信息
+      });
+    } catch (err) {
+      console.warn('图像增强失败，使用原始图片:', err);
+      state.enhancedImageUrl = state.selectedFile.dataUrl;
+    }
+    
+    const isEnhanced = state.enhancedImageUrl !== state.selectedFile.dataUrl;
+    if (isEnhanced) {
+      console.log('检测到模糊图片，已启用图像增强');
+    }
+    
     let result;
     
     switch (state.currentFunction) {
@@ -351,8 +370,9 @@ async function convertToText() {
   
   updateProgress(30, '开始识别文字...');
   
-  // 执行 OCR
-  const { data: { text } } = await state.worker.recognize(state.selectedFile.dataUrl);
+  // 执行 OCR（使用增强后的图片，若无增强则使用原始图片）
+  const inputImage = state.enhancedImageUrl || state.selectedFile.dataUrl;
+  const { data: { text } } = await state.worker.recognize(inputImage);
   
   updateProgress(95, '处理识别结果...');
   
@@ -384,8 +404,9 @@ async function convertToTable() {
   
   updateProgress(30, '识别表格内容...');
   
-  // 执行 OCR
-  const { data: { text, lines } } = await state.worker.recognize(state.selectedFile.dataUrl);
+  // 执行 OCR（使用增强后的图片，若无增强则使用原始图片）
+  const inputImage = state.enhancedImageUrl || state.selectedFile.dataUrl;
+  const { data: { text, lines } } = await state.worker.recognize(inputImage);
   
   updateProgress(90, '解析表格结构...');
   
@@ -425,8 +446,9 @@ async function convertToPDF() {
   
   updateProgress(30, '识别文字内容...');
   
-  // 执行 OCR
-  const { data: { text } } = await state.worker.recognize(state.selectedFile.dataUrl);
+  // 执行 OCR（使用增强后的图片，若无增强则使用原始图片）
+  const inputImage = state.enhancedImageUrl || state.selectedFile.dataUrl;
+  const { data: { text } } = await state.worker.recognize(inputImage);
   
   updateProgress(90, '生成 PDF 文档...');
   
