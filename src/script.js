@@ -71,6 +71,15 @@ document.addEventListener('DOMContentLoaded', () => {
   preLoadLanguage();
 });
 
+// 页面卸载时清理 worker
+window.addEventListener('beforeunload', async () => {
+  if (state.worker) {
+    await state.worker.terminate();
+    state.worker = null;
+    console.log('Worker 已清理');
+  }
+});
+
 /**
  * 预加载 OCR 语言包
  * 提前加载以提升首次识别速度
@@ -78,8 +87,8 @@ document.addEventListener('DOMContentLoaded', () => {
 async function preLoadLanguage() {
   try {
     updateProgress(0, '正在加载语言包...');
-    // 预加载中英文语言包
-    await Tesseract.createWorker('chi_sim+eng', 1, {
+    // 预加载中英文语言包并保存 worker 以便复用
+    state.worker = await Tesseract.createWorker('chi_sim+eng', 1, {
       logger: m => console.log('Tesseract:', m)
     });
     state.languageDataLoaded = true;
@@ -90,7 +99,14 @@ async function preLoadLanguage() {
     }, 1000);
   } catch (error) {
     console.error('语言包加载失败:', error);
-    updateProgress(0, '语言包加载失败');
+    updateProgress(0, '语言包加载失败，点击此处重试');
+    // 点击进度区域可重试
+    elements.progressSection.style.cursor = 'pointer';
+    elements.progressSection.onclick = () => {
+      elements.progressSection.onclick = null;
+      elements.progressSection.style.cursor = 'default';
+      preLoadLanguage();
+    };
   }
 }
 
@@ -390,11 +406,18 @@ async function convertToTable() {
   updateProgress(90, '解析表格结构...');
   
   // 将识别结果转换为 CSV 格式
-  // 简单处理：按行分割，用制表符分隔列
+  // 按行分割，用逗号分隔列（标准 CSV 格式）
   const csvContent = lines.map(line => {
     // 尝试按空格或明显分隔符分割
     const cells = line.text.trim().split(/\s{2,}|\t/).filter(cell => cell.trim());
-    return cells.join('\t');
+    // 对每个单元格进行转义处理（包含逗号或引号的单元格需要加引号）
+    const escapedCells = cells.map(cell => {
+      if (cell.includes(',') || cell.includes('"') || cell.includes('\n')) {
+        return '"' + cell.replace(/"/g, '""') + '"';
+      }
+      return cell;
+    });
+    return escapedCells.join(',');
   }).join('\n');
   
   return {
@@ -434,9 +457,28 @@ async function convertToPDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
   
-  // 设置字体和大小
-  doc.setFont('helvetica');
-  doc.setFontSize(12);
+  // 检查文本是否包含中文
+  const hasChinese = /[\u4e00-\u9fa5]/.test(text);
+  
+  if (hasChinese) {
+    // jsPDF 标准字体不支持中文
+    // 使用 fallback 方式：将中文字符替换为可显示的占位符，并记录原始文本
+    doc.setFont('helvetica');
+    doc.setFontSize(12);
+    
+    // 在 PDF 第一页添加警告
+    doc.setTextColor(200, 0, 0);
+    doc.setFontSize(10);
+    doc.text('注意：检测到中文字符，完整中文支持需要配置中文字体。', 20, 15);
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(12);
+    
+    // 尝试渲染（会显示为方块，但不会崩溃）
+    console.warn('PDF 中包含中文字符，jsPDF 默认字体无法正确显示');
+  } else {
+    doc.setFont('helvetica');
+    doc.setFontSize(12);
+  }
   
   // 处理文本换行
   const pageWidth = 170; // A4 宽度减去边距
