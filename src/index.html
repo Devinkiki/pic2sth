@@ -150,15 +150,16 @@
           <li><strong>转表格:</strong> 识别图片中的表格结构，保存为 CSV 表格文件</li>
           <li><strong>转PDF:</strong> 识别图片内容并生成 PDF 文档</li>
         </ul>
-        <div class="notice">
-          <h4>本地化运行说明</h4>
-          <ul>
-            <li>本应用完全本地化运行，无需联网</li>
-            <li>采用 Tesseract.js 轻量级 OCR 引擎</li>
-            <li>转换后的文件保存在应用目录的 export 文件夹中</li>
-            <li>首次使用可能需要下载语言包（约 20MB）</li>
-          </ul>
-        </div>
+          <div class="notice">
+            <h4>本地化运行说明</h4>
+            <ul>
+              <li>本应用完全本地化运行，无需联网</li>
+              <li>采用 Tesseract.js 轻量级 OCR 引擎</li>
+              <li>内置图像增强功能：自动检测模糊图片并优化，提升识别精度</li>
+              <li>转换后的文件保存在应用目录的 export 文件夹中</li>
+              <li>首次使用可能需要下载语言包（约 20MB）</li>
+            </ul>
+          </div>
       </div>
     </footer>
   </div>
@@ -185,6 +186,7 @@
   </div>
 
   <!-- 引入脚本 -->
+  <script src="image-enhance.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
